@@ -1,0 +1,6 @@
+{
+  "appId": "app.domashniy.zhurnal",
+  "appName": "Домашний журнал",
+  "webDir": "www",
+  "plugins": { "LocalNotifications": { "iconColor": "#d6336c" } }
+}

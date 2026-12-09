@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMember(fam) {
+      return signedIn() && get(/databases/$(database)/documents/families/$(fam)).data.members
+        .hasAny([get(/databases/$(database)/documents/uids/$(request.auth.uid)).data.login]);
+    }
+    // Логин -> аккаунт. Читать могут все вошедшие (чтобы найти человека по логину).
+    match /accounts/{login} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      // Владелец меняет свой аккаунт; участник семьи может вписать человека в свою семью.
+      allow update: if signedIn() && (resource.data.uid == request.auth.uid
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fam']) && isMember(request.resource.data.fam)));
+    }
+    match /uids/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && uid == request.auth.uid;
+    }
+    match /families/{fam} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if isMember(fam) || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']));
+      match /{col}/{doc} {
+        allow read, write: if isMember(fam);
+      }
+    }
+  }
+}
